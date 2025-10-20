@@ -1,0 +1,73 @@
+# Multi-stage build for unified frontend + backend
+FROM node:18-alpine AS frontend-builder
+
+# Install frontend dependencies
+WORKDIR /app/frontend
+COPY frontend/package*.json ./
+RUN npm install
+
+# Copy frontend source
+COPY frontend/ ./
+
+# Build frontend
+RUN npm run build
+
+# Python backend stage
+FROM python:3.11-slim
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    g++ \
+    wget \
+    make \
+    curl \
+    && wget http://prdownloads.sourceforge.net/ta-lib/ta-lib-0.4.0-src.tar.gz \
+    && tar -xzf ta-lib-0.4.0-src.tar.gz \
+    && cd ta-lib \
+    && ./configure --prefix=/usr \
+    && make \
+    && make install \
+    && cd .. \
+    && rm -rf ta-lib ta-lib-0.4.0-src.tar.gz \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Node.js for serving frontend
+RUN curl -fsSL https://deb.nodesource.com/setup_18.x | bash - \
+    && apt-get install -y nodejs
+
+# Set working directory
+WORKDIR /app
+
+# Copy intelligent trading bot
+COPY intelligent-trading-bot/ ./intelligent-trading-bot/
+
+# Copy backend requirements and install Python dependencies
+COPY backend/requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy backend source
+COPY backend/ ./
+
+# Copy built frontend from frontend-builder stage
+COPY --from=frontend-builder /app/frontend/build ./frontend/build
+
+# Install serve package to serve frontend
+RUN npm install -g serve
+
+# Create startup script
+RUN echo '#!/bin/bash\n\
+# Start backend in background\n\
+python app.py &\n\
+# Start frontend server\n\
+serve -s frontend/build -l 3000\n\
+' > start.sh && chmod +x start.sh
+
+# Create necessary directories
+RUN mkdir -p data models logs
+
+# Expose port
+EXPOSE 3000
+
+# Start both services
+CMD ["./start.sh"]

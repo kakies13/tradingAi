@@ -1,0 +1,37 @@
+﻿# Node
+node_modules/
+npm-debug.log*
+yarn.lock
+pnpm-lock.yaml
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.env.*
+.env.local
+
+# Build/Dist
+dist/
+build/
+.coverage
+coverage/
+
+# OS/IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Data/Models/Outputs
+data/
+logs/
+models/
+*.sqlite
+*.db
+
+# Docker
+**/node_modules/
+**/logs/

@@ -1,0 +1,82 @@
+{
+    "train": false,
+    "venue": "binance",
+    "api_key": "YOUR_BINANCE_API_KEY",
+    "api_secret": "YOUR_BINANCE_API_SECRET",
+    "data_folder": "./data",
+    "symbol": "BTCUSDT",
+    "description": "BTCUSDT 1h Web Interface",
+    "freq": "1h",
+    "label_horizon": 24,
+    "features_horizon": 672,
+    "train_length": 0,
+    "predict_length": 168,
+    "append_overlap_records": 5,
+    "data_sources": [
+        {"folder": "BTCUSDT", "file": "klines", "column_prefix": ""}
+    ],
+    "feature_sets": [
+        {"column_prefix": "", "generator": "talib", "feature_prefix": "", "config":  {"columns": ["close"], "functions": ["SMA"], "windows": [1, 3, 6, 12, 24, 168, 672]}},
+        {"column_prefix": "", "generator": "talib", "feature_prefix": "", "config":  {"columns": ["close"], "functions": ["LINEARREG_SLOPE"], "windows": [3, 6, 12, 24, 168, 672]}},
+        {"column_prefix": "", "generator": "talib", "feature_prefix": "", "config":  {"columns": ["close"], "functions": ["STDDEV"], "windows": [3, 6, 12, 24, 168, 672]}}
+    ],
+    "label_sets": [
+        {"column_prefix": "", "generator": "highlow2", "feature_prefix": "", "config":  {"columns": ["close", "high", "low"], "function": "high", "thresholds": [3.0], "tolerance": 0.2, "horizon": 24, "names": ["high_30"]}},
+        {"column_prefix": "", "generator": "highlow2", "feature_prefix": "", "config":  {"columns": ["close", "high", "low"], "function": "low", "thresholds": [3.0], "tolerance": 0.2, "horizon": 24, "names": ["low_30"]}}
+    ],
+    "train_features": [
+        "close_SMA_1", "close_SMA_3", "close_SMA_6", "close_SMA_12", "close_SMA_24", "close_SMA_168",
+        "close_LINEARREG_SLOPE_3", "close_LINEARREG_SLOPE_6", "close_LINEARREG_SLOPE_12", "close_LINEARREG_SLOPE_24", "close_LINEARREG_SLOPE_168",
+        "close_STDDEV_3", "close_STDDEV_6", "close_STDDEV_12", "close_STDDEV_24", "close_STDDEV_168"
+    ],
+    "labels": ["high_30", "low_30"],
+    "train_feature_sets": [
+        {
+            "generator": "train_features", "config": {}
+        }
+    ],
+    "algorithms": [
+        {
+          "name": "svc",
+          "algo": "svc",
+          "params": {"is_scale": true, "length": 26280},
+          "train": {"C": 1.0}
+        }
+    ],
+    "signal_sets": [
+        {
+            "generator": "combine", "config": {
+                "columns": ["high_30_svc", "low_30_svc"],
+                "names": "trade_score",
+                "combine": "difference",
+                "coefficient": 1.0, "constant": 0.0
+        }},
+        {
+            "generator": "threshold_rule", "config": {
+                "columns": "trade_score",
+                "names": ["buy_signal_column", "sell_signal_column"],
+                "parameters": {
+                    "buy_signal_threshold": 0.08,
+                    "sell_signal_threshold": -0.08
+                }
+        }}
+    ],
+    "output_sets": [
+        {"generator": "score_notification_model", "config": {
+            "score_notification": true,
+            "score_column_names": ["trade_score"],
+            "notify_band_up": true,
+            "notify_band_dn": true,
+            "positive_bands": [
+                {"edge": 0.08, "frequency": null, "sign": "〉〉〉📈", "bold": true, "text": "BUY ZONE"},
+                {"edge": 0.04, "frequency": null, "sign": "〉〉", "bold": false, "text": "strong"},
+                {"edge": 0.02, "frequency": null, "sign": "〉", "text": "weak"}
+            ],
+            "negative_bands": [
+                {"edge": -0.02, "frequency": null, "sign": "〈", "text": "weak"},
+                {"edge": -0.04, "frequency": null, "sign": "〈〈", "bold": false, "text": "strong"},
+                {"edge": -0.08, "frequency": null, "sign": "〈〈〈📉", "bold": true, "text": "SELL ZONE"}
+            ]
+        }}
+    ]
+}
